@@ -1,10 +1,10 @@
 USE dormitory_management;
 
 -- 1. Thêm Students
-INSERT INTO students (student_code, student_id, first_name, last_name, gender, email) VALUES 
-('SV001', 1, 'Nguyen Van', 'A', 'M', 'sv001@vnu.edu.vn'),
-('SV002', 2, 'Tran Thi', 'B', 'F', 'sv002@vnu.edu.vn'),
-('SV003', 3, 'Le Van', 'C', 'M', 'sv003@vnu.edu.vn');
+INSERT INTO students (student_id, student_code, first_name, last_name, gender, email) VALUES 
+(1, 'SV001', 'Nguyen Van', 'A', 'M', 'sv001@vnu.edu.vn'),
+(2, 'SV002', 'Tran Thi', 'B', 'F', 'sv002@vnu.edu.vn'),
+(3, 'SV003', 'Le Van', 'C', 'M', 'sv003@vnu.edu.vn');
 
 -- 2. Thêm Rooms
 INSERT INTO rooms (room_id, capacity, current_occupancy, base_price, status) VALUES 
