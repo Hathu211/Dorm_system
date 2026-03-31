@@ -1,7 +1,7 @@
 -- 1. Procedure: sp_add_audit_log
-DELIMITER $$
+DELIMITER //
 
-DROP PROCEDURE IF EXISTS sp_add_audit_log $$
+DROP PROCEDURE IF EXISTS sp_add_audit_log //
 
 CREATE PROCEDURE sp_add_audit_log(
 	IN actor VARCHAR(50),
@@ -13,7 +13,7 @@ CREATE PROCEDURE sp_add_audit_log(
 BEGIN
 	INSERT INTO audit_log (log_time, actor, action, detail, status, error_code)
     VALUES (NOW(), actor, action, detail, status, error_code);
-END $$
+END //
 
 DELIMITER ;
 
@@ -84,6 +84,7 @@ BEGIN
     INSERT INTO contracts (student_id, room_id, start_date, status)
     VALUES (p_student_id, p_new_room_id, CURDATE(), 'active');
 
+    CALL sp_add_audit_log(USER(), 'sp_transfer_room', CONCAT('Transferred student ', p_student_id, ' to room ', p_new_room_id), 'SUCCESS', NULL);
     COMMIT;
 END //
 
@@ -93,7 +94,7 @@ DELIMITER ;
 
 DELIMITER //
 
-DROP PROCEDURE IF EXISTS sp_generate_monthly_invoices;
+DROP PROCEDURE IF EXISTS sp_generate_monthly_invoices //
 
 CREATE PROCEDURE sp_generate_monthly_invoices(
     IN p_room_id INT,
@@ -143,6 +144,8 @@ BEGIN
         room_fee = VALUES(room_fee),
         total_amount = VALUES(total_amount),
         due_date = VALUES(due_date);
+
+    CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', CONCAT('Generated monthly invoice for room ', p_room_id, ' for month ', p_month), 'SUCCESS', NULL);
 	COMMIT;
 END //
 
