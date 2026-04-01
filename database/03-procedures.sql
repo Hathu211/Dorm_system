@@ -7,12 +7,11 @@ CREATE PROCEDURE sp_add_audit_log(
 	IN actor VARCHAR(50),
     IN action VARCHAR(50),
     IN detail TEXT,
-    IN status VARCHAR(20),
     IN error_code VARCHAR(20)
 )
 BEGIN
-	INSERT INTO audit_log (log_time, actor, action, detail, status, error_code)
-    VALUES (NOW(), actor, action, detail, status, error_code);
+	INSERT INTO audit_log (log_time, actor, action, detail, error_code)
+    VALUES (NOW(), actor, action, detail, error_code);
 END //
 
 DELIMITER ;
@@ -44,7 +43,7 @@ BEGIN
             v_message = MESSAGE_TEXT;
             
 		-- Log the failure
-        CALL sp_add_audit_log(USER(), 'sp_transfer_room', v_message, 'FAILED', v_sqlstate); 
+        CALL sp_add_audit_log(USER(), 'sp_transfer_room', v_message, v_sqlstate); 
         
         ROLLBACK;
         RESIGNAL;
@@ -84,7 +83,7 @@ BEGIN
     INSERT INTO contracts (student_id, room_id, start_date, status)
     VALUES (p_student_id, p_new_room_id, CURDATE(), 'active');
 
-    CALL sp_add_audit_log(USER(), 'sp_transfer_room', CONCAT('Transferred student ', p_student_id, ' to room ', p_new_room_id), 'SUCCESS', NULL);
+    CALL sp_add_audit_log(USER(), 'sp_transfer_room', CONCAT('Transferred student ', p_student_id, ' to room ', p_new_room_id), NULL);
     COMMIT;
 END //
 
@@ -112,7 +111,7 @@ BEGIN
 		GET DIAGNOSTICS CONDITION 1
 			v_sqlstate = RETURNED_SQLSTATE,
             v_message = MESSAGE_TEXT;
-		CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', v_message, 'FAILED', v_sqlstate);
+		CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', v_message, v_sqlstate);
         
         ROLLBACK;
         RESIGNAL;
@@ -145,7 +144,7 @@ BEGIN
         total_amount = VALUES(total_amount),
         due_date = VALUES(due_date);
 
-    CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', CONCAT('Generated monthly invoice for room ', p_room_id, ' for month ', p_month), 'SUCCESS', NULL);
+    CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', CONCAT('Generated monthly invoice for room ', p_room_id, ' for month ', p_month), NULL);
 	COMMIT;
 END //
 
