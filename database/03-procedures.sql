@@ -1,6 +1,25 @@
--- Procedure: sp_transfer_room
-
+-- 1. Procedure: sp_add_audit_log
 DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_add_audit_log //
+
+CREATE PROCEDURE sp_add_audit_log(
+	IN actor VARCHAR(50),
+    IN action VARCHAR(50),
+    IN detail TEXT,
+    IN error_code VARCHAR(20)
+)
+BEGIN
+	INSERT INTO audit_log (log_time, actor, action, detail, error_code)
+    VALUES (NOW(), actor, action, detail, error_code);
+END //
+
+DELIMITER ;
+
+-- 2. Procedure: sp_transfer_room
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_transfer_room //
 
 CREATE PROCEDURE sp_transfer_room(
     IN p_student_id INT,
@@ -11,11 +30,21 @@ BEGIN
     DECLARE v_end_date DATE;
     DECLARE v_curr_occ TINYINT UNSIGNED;
     DECLARE v_capacity INT UNSIGNED;
-
+    
+-- Adit_log Handler
+	DECLARE v_sqlstate VARCHAR(5);
+    DECLARE v_message TEXT;
+    
     DECLARE EXIT HANDLER FOR SQLEXCEPTION 
     BEGIN
-        -- optionally: INSERT INTO audit_log(...) VALUES(..., 'ERROR', ...);
-        ROLLBACK;
+        -- Catch the specific SQL error code and message
+        GET DIAGNOSTICS CONDITION 1
+			v_sqlstate = RETURNED_SQLSTATE,
+            v_message = MESSAGE_TEXT;
+        ROLLBACK;    
+		-- Log the failure
+        CALL sp_add_audit_log(USER(), 'sp_transfer_room', v_message, v_sqlstate); 
+        
         RESIGNAL;
     END;
 
@@ -53,14 +82,17 @@ BEGIN
     INSERT INTO contracts (student_id, room_id, start_date, status)
     VALUES (p_student_id, p_new_room_id, CURDATE(), 'active');
 
+    CALL sp_add_audit_log(USER(), 'sp_transfer_room', CONCAT('Transferred student ', p_student_id, ' to room ', p_new_room_id), NULL);
     COMMIT;
 END //
 
 DELIMITER ;
 
--- Procedure: sp_generate_monthly_invoices
+-- 3. Procedure: sp_generate_monthly_invoices
 
 DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_generate_monthly_invoices //
 
 CREATE PROCEDURE sp_generate_monthly_invoices(
     IN p_room_id INT,
@@ -68,7 +100,24 @@ CREATE PROCEDURE sp_generate_monthly_invoices(
 )
 BEGIN
     DECLARE v_room_fee DECIMAL(12,2);
-
+	
+    -- audit_log handler added to financial transaction
+    DECLARE v_sqlstate VARCHAR(5);
+    DECLARE v_message TEXT;
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+		GET DIAGNOSTICS CONDITION 1
+			v_sqlstate = RETURNED_SQLSTATE,
+            v_message = MESSAGE_TEXT;
+		ROLLBACK;   
+		CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', v_message, v_sqlstate);
+        
+        RESIGNAL;
+	END;
+    
+    START TRANSACTION;
+    
     -- Get room price
     SELECT base_price INTO v_room_fee
     FROM rooms
@@ -93,6 +142,9 @@ BEGIN
         room_fee = VALUES(room_fee),
         total_amount = VALUES(total_amount),
         due_date = VALUES(due_date);
+
+    CALL sp_add_audit_log(USER(), 'sp_generate_monthly_invoices', CONCAT('Generated monthly invoice for room ', p_room_id, ' for month ', p_month), NULL);
+	COMMIT;
 END //
 
 DELIMITER ;
