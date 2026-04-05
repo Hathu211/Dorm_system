@@ -11,7 +11,7 @@ CREATE TRIGGER trg_contracts_after_insert
 AFTER INSERT ON contracts
 FOR EACH ROW
 BEGIN
-    IF NEW.status = 'Active' THEN
+    IF LOWER(NEW.status) = 'active' THEN
         UPDATE rooms 
         SET current_occupancy = current_occupancy + 1,
             status = IF((current_occupancy + 1) >= capacity, 'full', 'available')
@@ -28,7 +28,7 @@ AFTER UPDATE ON contracts
 FOR EACH ROW
 BEGIN
     -- case A: activate contract 
-    IF OLD.status <> 'Active' AND NEW.status = 'Active' THEN
+    IF LOWER(OLD.status) <> 'active' AND LOWER(NEW.status) = 'active' THEN
         UPDATE rooms 
         SET current_occupancy = current_occupancy + 1,
             status = IF((current_occupancy) >= capacity, 'full', 'available')
@@ -36,7 +36,7 @@ BEGIN
         CALL sp_add_audit_log(USER(), 'ACTIVATE_CONTRACT', CONCAT('Contract ', NEW.contract_id, ' activated'), 'SUCCESS');
     
     -- case B: end contract (Always set to available)
-    ELSEIF OLD.status = 'Active' AND NEW.status <> 'Active' THEN
+    ELSEIF LOWER(OLD.status) = 'active' AND LOWER(NEW.status) <> 'active' THEN
         UPDATE rooms 
         SET current_occupancy = GREATEST(current_occupancy - 1, 0),
             status = 'available'
@@ -44,7 +44,7 @@ BEGIN
         CALL sp_add_audit_log(USER(), 'DEACTIVATE_CONTRACT', CONCAT('Contract ', OLD.contract_id, ' ended'), 'SUCCESS');
 
     -- case C: Change room while contract is active (Test Case 2: change room successfully)
-    ELSEIF OLD.status = 'Active' AND NEW.status = 'Active' AND OLD.room_id <> NEW.room_id THEN
+    ELSEIF LOWER(OLD.status) = 'active' AND LOWER(NEW.status) = 'active' AND OLD.room_id <> NEW.room_id THEN
         -- decrease old room occupancy
         UPDATE rooms SET current_occupancy = GREATEST(current_occupancy - 1, 0), status = 'available' WHERE room_id = OLD.room_id;
         -- increase new room occupancy
@@ -63,7 +63,7 @@ AFTER DELETE ON contracts
 FOR EACH ROW
 BEGIN
     -- Only update occupancy if the deleted contract was active
-    IF OLD.status = 'Active' THEN
+    IF LOWER(OLD.status) = 'active' THEN
         UPDATE rooms 
         SET current_occupancy = GREATEST(current_occupancy - 1, 0),
         status = 'available'
