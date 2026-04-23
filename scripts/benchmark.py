@@ -4,6 +4,8 @@ import time
 import random
 import csv
 import concurrent.futures
+import threading
+import calendar
 from datetime import datetime, date
 
 # Import helpers từ backend
@@ -79,7 +81,9 @@ def write_workload(stop_event):
                         # Transaction theo narrative: Chuyển phòng
                         stu_id = random.choice(STUDENT_IDS)
                         room_id = random.choice(ROOM_IDS)
-                        eff_date = date.today()
+                        today_d = date.today()
+                        last_day = calendar.monthrange(today_d.year, today_d.month)[1]
+                        eff_date = date(today_d.year, today_d.month, last_day)
                         cursor.callproc('sp_transfer_room', (stu_id, room_id, eff_date))
                     else:
                         # Fallback nếu không có data thực: Chỉ ghi log vào audit_log để tạo load viết
@@ -95,7 +99,7 @@ def write_workload(stop_event):
                 latency = time.time() - start_time
                 records.append({
                     'timestamp': timestamp,
-                    'request_type': 'WRITE_sp_transfer_room' if STUDENT_IDS else 'WRITE_audit_log',
+                    'request_type': 'WRITE_sp_transfer_room' if (STUDENT_IDS and ROOM_IDS) else 'WRITE_audit_log',
                     'latency_ms': round(latency * 1000, 2),
                     'status': status
                 })
@@ -106,19 +110,11 @@ def write_workload(stop_event):
 
 # BỘ MÁY RUNNER
 
-class StopEvent:
-    def __init__(self):
-        self.flag = False
-    def set(self):
-        self.flag = True
-    def is_set(self):
-        return self.flag
-
 def run_scenario(scenario_name, duration_sec, read_threads, write_threads):
     print(f"\n[{scenario_name}] - Bắt đầu chạy trong {duration_sec} giây...")
     print(f"VUs: {read_threads} READ (Slave) | {write_threads} WRITE (Master)")
     
-    stop_event = StopEvent()
+    stop_event = threading.Event()
     
     read_futures = []
     write_futures = []
@@ -161,6 +157,7 @@ def calculate_metrics(scenario_name, duration, records):
         "Read_RPS": len(read_lats) / duration if duration else 0,
         "Write_RPS": len(write_lats) / duration if duration else 0,
         "Read_Errors": read_errs,
+        "Write_Errors": write_errs,
         "Read_Avg_ms": 0,
         "Read_P90_ms": 0,
         "Read_P95_ms": 0,
@@ -174,7 +171,7 @@ def calculate_metrics(scenario_name, duration, records):
         
     print(f" -> Kết quả {scenario_name}:")
     print(f"    READ  | RPS: {metrics['Read_RPS']:.2f} | P90 Latency: {metrics['Read_P90_ms']:.2f} ms | P95 Latency: {metrics['Read_P95_ms']:.2f} ms | Lỗi: {metrics['Read_Errors']}")
-    print(f"    WRITE | RPS: {metrics['Write_RPS']:.2f} | Tổng request: {metrics['Total_Write_Req']}")
+    print(f"    WRITE | RPS: {metrics['Write_RPS']:.2f} | Tổng request: {metrics['Total_Write_Req']} | Lỗi: {metrics['Write_Errors']}")
     return metrics
 
 # MAIN EXECUTOR
@@ -183,7 +180,6 @@ def main():
     fetch_initial_data()
     
     if not STUDENT_IDS or not ROOM_IDS:
-        print("Cảnh báo: Không có dữ liệu Student/Room. Benchmark Write sẽ fallback về dạng Query ảo.")
         return
 
     duration = 10 # Để 30s-60s tuỳ sức mạnh máy tính
@@ -217,7 +213,7 @@ def main():
     
     # Xuất Summary Data (giống như cũ)
     headers = ["Scenario", "Duration(s)", "Total_Read_Req", "Total_Write_Req", 
-               "Read_RPS", "Write_RPS", "Read_Errors", "Read_Avg_ms", "Read_P90_ms", "Read_P95_ms"]
+               "Read_RPS", "Write_RPS", "Read_Errors", "Write_Errors", "Read_Avg_ms", "Read_P90_ms", "Read_P95_ms"]
     
     with open(summary_path, 'w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=headers)
@@ -230,7 +226,7 @@ def main():
     with open(raw_path, 'w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=raw_headers)
         writer.writeheader()
-        for rec in reversed(all_raw_data): # Lấy mấy cái request mới nhất chạy cuối cùng cho nó cập nhật thời gian đẹp
+        for rec in sorted(all_raw_data, key=lambda x: x['timestamp']):
             writer.writerow(rec)
             
     print(f"\n[DONE] Hoàn tất Benchmark.")
