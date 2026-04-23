@@ -180,7 +180,6 @@ def main():
     fetch_initial_data()
     
     if not STUDENT_IDS or not ROOM_IDS:
-        return
 
     duration = 10 # Để 30s-60s tuỳ sức mạnh máy tính
     results = []
