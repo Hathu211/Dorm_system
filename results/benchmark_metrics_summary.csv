@@ -1,4 +1,4 @@
 Scenario,Duration(s),Total_Read_Req,Total_Write_Req,Read_RPS,Write_RPS,Read_Errors,Read_Avg_ms,Read_P90_ms,Read_P95_ms
-Baseline (READ Only),10,4112,0,411.2,0.0,0,4.86,7.18,8.57
-Mixed (READ + WRITE),10,1256,4352,125.6,435.2,0,31.8,39.57,41.82
-Stress (High Contention),10,998,7451,99.8,745.1,0,60.17,75.4,78.68
+Baseline (READ Only),10,4219,0,421.9,0.0,0,4.73,6.84,7.72
+Mixed (READ + WRITE),10,1277,4418,127.7,441.8,0,31.32,39.83,42.18
+Stress (High Contention),10,883,6526,88.3,652.6,0,67.94,86.63,91.4

@@ -4,7 +4,7 @@ import time
 import random
 import csv
 import concurrent.futures
-from datetime import date
+from datetime import datetime, date
 
 # Import helpers từ backend
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -41,7 +41,7 @@ def read_workload(stop_event):
     try:
         while not stop_event.is_set():
             start_time = time.time()
-            timestamp = date.today().strftime("%Y-%m-%d %H:%M:%S")
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             status = 'SUCCESS'
             try:
                 with conn.cursor() as cursor:
@@ -71,7 +71,7 @@ def write_workload(stop_event):
     try:
         while not stop_event.is_set():
             start_time = time.time()
-            timestamp = date.today().strftime("%Y-%m-%d %H:%M:%S")
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             status = 'SUCCESS'
             try:
                 with conn.cursor() as cursor:
